@@ -1,6 +1,6 @@
 {"pregunta": "Me echaron sin motivo después de 3 años con contrato indefinido, ¿cuánto me tienen que pagar?", "articulos": ["64"]}
 {"pregunta": "¿Por qué razones me pueden despedir sin pagarme nada?", "articulos": ["62"]}
-{"pregunta": "Mi jefe me despidió y no me dijo por qué, ¿está obligado a explicarme?", "articulos": ["66"]}
+{"pregunta": "Mi jefe me despidió y no me dijo por qué, ¿está obligado a explicarme?", "articulos": ["66", "62"]}
 {"pregunta": "Ya no trabajo ahí y todavía no me han pagado la liquidación, ¿me deben algo por la demora?", "articulos": ["65"]}
 {"pregunta": "¿Cuánto es lo máximo que puede durar un contrato a término fijo?", "articulos": ["46"]}
 {"pregunta": "Nunca firmé nada con mi jefe, ¿igual tengo contrato?", "articulos": ["37", "38", "24"]}
@@ -38,3 +38,7 @@
 {"pregunta": "¿Cuánto tiempo tengo para reclamar lo que me deben?", "articulos": ["488"]}
 {"pregunta": "¿Cuántas personas se necesitan para crear un sindicato?", "articulos": ["359"]}
 {"pregunta": "La empresa cambió de dueño, ¿quién responde por lo que me deben?", "articulos": ["69"]}
+{"pregunta": "Se murió mi mamá, ¿me dan días de permiso pagos?", "articulos": ["57"]}
+{"pregunta": "¿Me tienen que dar permiso para ir a votar?", "articulos": ["57"]}
+{"pregunta": "¿Me tienen que dar permiso para ir a una cita médica?", "articulos": ["57"]}
+{"pregunta": "¿Me pueden pedir una prueba de embarazo para contratarme?", "articulos": ["241A"]}

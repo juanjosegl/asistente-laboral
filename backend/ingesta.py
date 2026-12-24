@@ -12,28 +12,46 @@ from backend.busqueda import DIMENSIONES, embeber
 from backend.paises import PAISES
 
 LOTE = 20
+TAMANO_FRAGMENTO = 1200
+
+
+def fragmentar(texto: str) -> list[str]:
+    """Divide por párrafos los artículos largos, que tratan varios temas y si no se vuelven difíciles de encontrar."""
+    fragmentos = [""]
+    for parrafo in texto.split("\n"):
+        if fragmentos[-1] and len(fragmentos[-1]) + len(parrafo) > TAMANO_FRAGMENTO:
+            fragmentos.append("")
+        fragmentos[-1] += parrafo + "\n"
+    return [f.strip() for f in fragmentos]
 
 
 def guardar(conn: psycopg.Connection, pais: str, articulos: list[dict], vectores: list[list[float]]) -> None:
-    """Reemplaza la ley del país en una sola transacción: si algo falla, queda la versión anterior."""
+    """Reemplaza la ley del país en una sola transacción: si algo falla, queda la versión anterior.
+
+    Guarda una fila por fragmento, cada una con el artículo completo. Va un vector por fragmento.
+    """
     with conn.transaction():
         conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         conn.execute(f"""
             CREATE TABLE IF NOT EXISTS articulos (
-                pais text, numero text, titulo text NOT NULL, texto text NOT NULL, enlace text NOT NULL,
+                pais text, numero text, fragmento int, titulo text NOT NULL, texto text NOT NULL, enlace text NOT NULL,
                 consultado date NOT NULL DEFAULT current_date, embedding vector({DIMENSIONES}) NOT NULL,
-                PRIMARY KEY (pais, numero)
+                PRIMARY KEY (pais, numero, fragmento)
             )""")
         conn.execute("DELETE FROM articulos WHERE pais = %s", [pais])
         with conn.cursor() as cur:
             cur.executemany(
-                "INSERT INTO articulos (pais, numero, titulo, texto, enlace, embedding)"
-                " VALUES (%s, %s, %s, %s, %s, %s::vector)",
+                "INSERT INTO articulos (pais, numero, fragmento, titulo, texto, enlace, embedding)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s::vector)",
                 [
-                    (pais, a["numero"], a["titulo"], a["texto"], PAISES[pais].enlace(a["numero"]), str(v))
-                    for a, v in zip(articulos, vectores, strict=True)
+                    (pais, a["numero"], i, a["titulo"], a["texto"], PAISES[pais].enlace(a["numero"]), str(v))
+                    for (a, i, _), v in zip(_filas(articulos), vectores, strict=True)
                 ],
             )
+
+
+def _filas(articulos: list[dict]) -> list[tuple[dict, int, str]]:
+    return [(a, i, f) for a in articulos for i, f in enumerate(fragmentar(a["texto"]))]
 
 
 def main(pais: str) -> None:
@@ -49,9 +67,10 @@ def main(pais: str) -> None:
     psycopg.connect(os.environ["DATABASE_URL"]).close()  # falla antes de gastar la cuota de Gemini
 
     vectores = []
-    for lote in batched(articulos, LOTE):
-        vectores += embeber([f"title: {a['titulo'] or 'none'} | text: {a['texto']}" for a in lote])
-        print(f"  {len(vectores)}/{len(articulos)}")
+    filas = _filas(articulos)
+    for lote in batched(filas, LOTE):
+        vectores += embeber([f"title: {a['titulo'] or 'none'} | text: {fragmento}" for a, _, fragmento in lote])
+        print(f"  {len(vectores)}/{len(filas)}")
 
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         guardar(conn, pais, articulos, vectores)

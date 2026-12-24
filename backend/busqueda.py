@@ -39,8 +39,11 @@ def buscar_por_vector(conn: Connection, pais: str, vector: list[float], cantidad
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(
             """
-            SELECT numero, titulo, texto, enlace, consultado, embedding <=> %(vector)s::vector AS distancia
-            FROM articulos WHERE pais = %(pais)s
+            SELECT * FROM (
+                SELECT DISTINCT ON (numero)
+                    numero, titulo, texto, enlace, consultado, embedding <=> %(vector)s::vector AS distancia
+                FROM articulos WHERE pais = %(pais)s ORDER BY numero, distancia
+            ) AS mejor_fragmento
             ORDER BY distancia LIMIT %(cantidad)s
             """,
             {"vector": str(vector), "pais": pais, "cantidad": cantidad},
