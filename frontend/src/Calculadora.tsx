@@ -1,0 +1,136 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { calcular, type Pais, type Resultado } from "./api";
+import { Respuesta } from "./Respuesta";
+
+const CONTRATOS = [
+  { valor: "indefinido", nombre: "Indefinido" },
+  { valor: "fijo", nombre: "Término fijo" },
+  { valor: "obra", nombre: "Obra o labor" },
+];
+
+export function Calculadora(props: { paises: Pais[]; pais: Pais; elegirPais: (codigo: string) => void }) {
+  const { paises, pais, elegirPais } = props;
+  const [salario, setSalario] = useState("");
+  const [contrato, setContrato] = useState("indefinido");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [frontera, setFrontera] = useState(false);
+  const [resultado, setResultado] = useState<Resultado>();
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  const salida = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (resultado) salida.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [resultado]);
+
+  const colombia = pais.codigo === "co";
+  // En término fijo y obra se paga lo que faltaba, no lo trabajado.
+  const pagaLoQueFaltaba = colombia && contrato !== "indefinido";
+  const formato = new Intl.NumberFormat(colombia ? "es-CO" : "es-MX");
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setOcupado(true);
+    setError("");
+    setResultado(undefined);
+    try {
+      setResultado(
+        await calcular(pais.codigo, {
+          salario_mensual: Number(salario),
+          desde: pagaLoQueFaltaba ? diaSiguiente(desde) : desde,
+          hasta,
+          ...(colombia ? { tipo_contrato: contrato } : { frontera_norte: frontera }),
+        }),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <main className="pagina">
+      <div className="contenido">
+        <h1>Calcula tu indemnización por despido</h1>
+        <p className="entrada">
+          Para despidos sin justa causa. El cálculo sigue la fórmula de la ley paso a paso, sin inteligencia artificial.
+        </p>
+        <form className="formulario" onSubmit={enviar} onChange={() => setResultado(undefined)}>
+          <label className="campo">
+            <span>País</span>
+            <select value={pais.codigo} onChange={(e) => elegirPais(e.target.value)}>
+              {paises.map((p) => (
+                <option key={p.codigo} value={p.codigo}>
+                  {p.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="campo">
+            <span>{colombia ? "Salario mensual" : "Salario mensual integrado"}</span>
+            <input
+              required
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder={formato.format(colombia ? 2_000_000 : 15_000)}
+              value={salario && formato.format(Number(salario))}
+              onChange={(e) => setSalario(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10))}
+            />
+            {!colombia && <small>Con aguinaldo, prima vacacional y otras prestaciones.</small>}
+          </label>
+          {colombia && (
+            <fieldset className="campo">
+              <legend>Tipo de contrato</legend>
+              <div className="opciones">
+                {CONTRATOS.map((c) => (
+                  <label key={c.valor}>
+                    <input
+                      type="radio"
+                      name="contrato"
+                      checked={contrato === c.valor}
+                      onChange={() => setContrato(c.valor)}
+                    />
+                    <span>{c.nombre}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <label className="campo">
+            <span>{pagaLoQueFaltaba ? "Último día trabajado" : "Primer día de trabajo"}</span>
+            <input required type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} />
+          </label>
+          <label className="campo">
+            <span>
+              {!pagaLoQueFaltaba ? "Último día trabajado" : contrato === "fijo" ? "Fin del contrato" : "Fin previsto de la obra"}
+            </span>
+            <input required type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)} />
+          </label>
+          {!colombia && (
+            <label className="casilla">
+              <input type="checkbox" checked={frontera} onChange={(e) => setFrontera(e.target.checked)} />
+              <span>Trabajo en la Zona Libre de la Frontera Norte</span>
+            </label>
+          )}
+          <button type="submit" disabled={ocupado}>
+            {ocupado ? "Calculando" : "Calcular"}
+          </button>
+        </form>
+        {error && (
+          <p className="nota-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div aria-live="polite" ref={salida}>{resultado && <Respuesta resultado={resultado} />}</div>
+      </div>
+    </main>
+  );
+}
+
+function diaSiguiente(fecha: string): string {
+  const dia = new Date(`${fecha}T00:00:00Z`);
+  dia.setUTCDate(dia.getUTCDate() + 1);
+  return dia.toISOString().slice(0, 10);
+}
