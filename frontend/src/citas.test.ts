@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { separarEventos, type Cita } from "./api";
-import { enlazarCitas, separarTotal } from "./citas";
+import { enlazarCitas, separarTotal, sinEncabezado } from "./citas";
 
 const citas = ["64", "167A", "3 Bis", "185-A"].map((numero) => ({ numero }) as Cita);
 
@@ -25,4 +25,11 @@ test("espera a que el evento llegue completo", () => {
   const { eventos, resto } = separarEventos('data: {"tipo":"error","mensaje":"x"}\n\ndata: {"ti');
   expect(eventos).toEqual([{ tipo: "error", mensaje: "x" }]);
   expect(resto).toBe('data: {"ti');
+});
+
+test("quita del texto el número y el título que la página ya muestra", () => {
+  expect(sinEncabezado("ARTICULO 186. DURACION.", "DURACION")).toBe("");
+  expect(sinEncabezado("Artículo 3o. Bis.- Para efectos de esta Ley", "")).toBe("Para efectos de esta Ley");
+  expect(sinEncabezado("Artículo 330-E.- En modalidad", "Teletrabajo")).toBe("En modalidad");
+  expect(sinEncabezado("El artículo 5. aplica", "")).toBe("El artículo 5. aplica");
 });

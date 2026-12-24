@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { calcular, type Pais, type Resultado } from "./api";
+import { ElegirPais } from "./ElegirPais";
+import { PanelLey, type Lectura } from "./PanelLey";
 import { Respuesta } from "./Respuesta";
 
 const CONTRATOS = [
@@ -16,6 +18,7 @@ export function Calculadora(props: { paises: Pais[]; pais: Pais; elegirPais: (co
   const [hasta, setHasta] = useState("");
   const [frontera, setFrontera] = useState(false);
   const [resultado, setResultado] = useState<Resultado>();
+  const [lectura, setLectura] = useState<Lectura>();
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
@@ -29,20 +32,26 @@ export function Calculadora(props: { paises: Pais[]; pais: Pais; elegirPais: (co
   const pagaLoQueFaltaba = colombia && contrato !== "indefinido";
   const formato = new Intl.NumberFormat(colombia ? "es-CO" : "es-MX");
 
+  function limpiar() {
+    setError("");
+    setResultado(undefined);
+    setLectura(undefined);
+  }
+
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setOcupado(true);
-    setError("");
-    setResultado(undefined);
+    limpiar();
     try {
-      setResultado(
-        await calcular(pais.codigo, {
-          salario_mensual: Number(salario),
-          desde: pagaLoQueFaltaba ? diaSiguiente(desde) : desde,
-          hasta,
-          ...(colombia ? { tipo_contrato: contrato } : { frontera_norte: frontera }),
-        }),
-      );
+      const nuevo = await calcular(pais.codigo, {
+        salario_mensual: Number(salario),
+        desde: pagaLoQueFaltaba ? diaSiguiente(desde) : desde,
+        hasta,
+        ...(colombia ? { tipo_contrato: contrato } : { frontera_norte: frontera }),
+      });
+      setResultado(nuevo);
+      const [primera] = nuevo.citas;
+      if (primera) setLectura({ pais, citas: nuevo.citas, numero: primera.numero, tocado: false });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -51,23 +60,14 @@ export function Calculadora(props: { paises: Pais[]; pais: Pais; elegirPais: (co
   }
 
   return (
-    <main className="pagina">
-      <div className="contenido">
-        <h1>Calcula tu indemnización por despido</h1>
+    <>
+      <main className="calculadora">
+        <h1>Calcula tu indemnización</h1>
         <p className="entrada">
-          Para despidos sin justa causa. El cálculo sigue la fórmula de la ley paso a paso, sin inteligencia artificial.
+          Para despidos sin justa causa. Aplica la fórmula de la ley paso a paso, sin inteligencia artificial.
         </p>
-        <form className="formulario" onSubmit={enviar} onChange={() => setResultado(undefined)}>
-          <label className="campo">
-            <span>País</span>
-            <select value={pais.codigo} onChange={(e) => elegirPais(e.target.value)}>
-              {paises.map((p) => (
-                <option key={p.codigo} value={p.codigo}>
-                  {p.nombre}
-                </option>
-              ))}
-            </select>
-          </label>
+        <form className="formulario" onSubmit={enviar} onChange={limpiar}>
+          <ElegirPais paises={paises} pais={pais} elegir={elegirPais} />
           <label className="campo">
             <span>{colombia ? "Salario mensual" : "Salario mensual integrado"}</span>
             <input
@@ -114,18 +114,27 @@ export function Calculadora(props: { paises: Pais[]; pais: Pais; elegirPais: (co
               <span>Trabajo en la Zona Libre de la Frontera Norte</span>
             </label>
           )}
-          <button type="submit" disabled={ocupado}>
+          <button type="submit" className="boton" disabled={ocupado}>
             {ocupado ? "Calculando" : "Calcular"}
           </button>
         </form>
         {error && (
-          <p className="nota-error" role="alert">
+          <p className="nota nota-error" role="alert">
             {error}
           </p>
         )}
-        <div aria-live="polite" ref={salida}>{resultado && <Respuesta resultado={resultado} />}</div>
-      </div>
-    </main>
+        <div aria-live="polite" ref={salida}>
+          {resultado && (
+            <Respuesta
+              resultado={resultado}
+              abierto={lectura?.numero}
+              abrir={(numero) => setLectura({ pais, citas: resultado.citas, numero, tocado: true })}
+            />
+          )}
+        </div>
+      </main>
+      <PanelLey pais={pais} lectura={lectura} cambiar={setLectura} />
+    </>
   );
 }
 

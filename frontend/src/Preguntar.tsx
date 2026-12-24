@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { preguntar, type Pais, type Paso, type Resultado } from "./api";
+import { Ejemplo } from "./Ejemplo";
+import { ElegirPais } from "./ElegirPais";
+import { PanelLey, type Lectura } from "./PanelLey";
 import { Respuesta } from "./Respuesta";
 
 type Consulta = {
@@ -13,16 +16,16 @@ type Consulta = {
 
 const EJEMPLOS: Record<string, string[]> = {
   co: [
-    "cuánto me deben si me echaron sin justa causa después de 3 años, con contrato indefinido y 2 millones de sueldo",
-    "cuánto me pagan de más por trabajar un domingo",
-    "si me pueden descontar un daño del sueldo sin mi permiso",
-    "cuántos días me dan si se muere un familiar",
+    "Me echaron sin justa causa después de 3 años, con contrato indefinido y 2 millones de sueldo. ¿Cuánto me deben?",
+    "¿Cuánto me pagan de más por trabajar un domingo?",
+    "¿Me pueden descontar un daño del sueldo sin mi permiso?",
+    "¿Cuántos días me dan si se muere un familiar?",
   ],
   mx: [
-    "cuánto me toca si me despidieron sin causa después de 3 años ganando 15 mil al mes",
-    "cuántos días de vacaciones me tocan el primer año",
-    "cuándo me tienen que pagar el aguinaldo",
-    "qué debe darme la empresa si hago teletrabajo",
+    "Me despidieron sin causa después de 3 años ganando 15 mil al mes. ¿Cuánto me toca?",
+    "¿Cuántas horas a la semana puedo trabajar?",
+    "¿Cuándo me tienen que pagar el aguinaldo?",
+    "¿Qué debe darme la empresa si hago teletrabajo?",
   ],
 };
 
@@ -37,6 +40,7 @@ export function Preguntar(props: { paises: Pais[]; pais: Pais; elegirPais: (codi
   const { paises, pais, elegirPais } = props;
   const [consultas, setConsultas] = useState<Consulta[]>([]);
   const [texto, setTexto] = useState("");
+  const [lectura, setLectura] = useState<Lectura>();
   const cancelar = useRef<AbortController>(null);
   const ultima = useRef<HTMLElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
@@ -47,7 +51,7 @@ export function Preguntar(props: { paises: Pais[]; pais: Pais; elegirPais: (codi
   useEffect(() => {
     // Con llaves: scrollIntoView devuelve una promesa en Chrome y React la tomaría como función de limpieza.
     ultima.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [actual?.id]);
+  }, [actual?.id, ocupado]);
 
   async function enviar(pregunta: string, anteriores = consultas) {
     pregunta = pregunta.trim();
@@ -66,6 +70,7 @@ export function Preguntar(props: { paises: Pais[]; pais: Pais; elegirPais: (codi
 
     setConsultas([...anteriores, { id, pais, pregunta, pasos: [] }]);
     setTexto("");
+    setLectura(undefined);
     cancelar.current = new AbortController();
     const { signal } = cancelar.current;
     try {
@@ -75,6 +80,8 @@ export function Preguntar(props: { paises: Pais[]; pais: Pais; elegirPais: (codi
         signal,
       );
       cambiar(() => ({ resultado }));
+      const [primera] = resultado.citas;
+      if (primera) setLectura({ pais, citas: resultado.citas, numero: primera.numero, tocado: false });
     } catch (error) {
       if (!signal.aborted) cambiar(() => ({ error: (error as Error).message }));
     }
@@ -83,41 +90,58 @@ export function Preguntar(props: { paises: Pais[]; pais: Pais; elegirPais: (codi
   function reiniciar() {
     cancelar.current?.abort();
     setConsultas([]);
+    setLectura(undefined);
     setTexto("");
     requestAnimationFrame(() => campo.current?.focus());
   }
 
-  const selector = (
-    <select aria-label="País" value={pais.codigo} onChange={(e) => elegirPais(e.target.value)} disabled={ocupado}>
-      {paises.map((p) => (
-        <option key={p.codigo} value={p.codigo}>
-          {p.nombre}
-        </option>
-      ))}
-    </select>
-  );
-  const bolsillo = (
-    <Bolsillo
-      campo={campo}
-      texto={texto}
-      cambiar={setTexto}
-      enviar={() => enviar(texto)}
-      ocupado={ocupado}
-      ejemplo={consultas.length ? "Sigue preguntando" : "cuántos días de vacaciones me tocan"}
-    />
+  const redactor = (
+    <form
+      className="redactor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        enviar(texto);
+      }}
+    >
+      <textarea
+        ref={campo}
+        aria-label="Tu pregunta"
+        rows={1}
+        maxLength={600}
+        value={texto}
+        placeholder={consultas.length ? "Sigue preguntando" : "Cuéntame qué pasó o qué quieres saber"}
+        onChange={(e) => setTexto(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            enviar(texto);
+          }
+        }}
+      />
+      <div className="redactor-pie">
+        <ElegirPais paises={paises} pais={pais} elegir={elegirPais} bloqueado={ocupado} />
+        <button type="submit" className="boton enviar" disabled={ocupado || texto.trim().length < 3}>
+          <span>Preguntar</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 20V5M5.5 11.5 12 5l6.5 6.5" />
+          </svg>
+        </button>
+      </div>
+    </form>
   );
 
   if (!consultas.length) {
     return (
-      <main className="inicio">
-        <div className="contenido">
-          <h1>Trabajo en {selector} y quiero saber</h1>
-          {bolsillo}
+      <>
+        <main className="inicio">
+          <h1>Pregunta por tus derechos en el trabajo</h1>
+          <p className="entrada">Te respondo con palabras simples y te muestro el artículo de la ley que lo dice.</p>
+          {redactor}
           <p className="aviso">
-            Respondo con los artículos de la {nombreLey(pais)} al margen, para que puedas comprobarlo. No escribas nombres
-            ni datos personales: Google puede usar las consultas para mejorar sus productos.
+            No escribas nombres ni datos personales: Google puede usar las consultas para mejorar sus productos.
           </p>
-          <ul className="ejemplos" aria-label="Preguntas de ejemplo">
+          <h2>Para empezar</h2>
+          <ul className="sugerencias">
             {EJEMPLOS[pais.codigo]?.map((ejemplo) => (
               <li key={ejemplo}>
                 <button type="button" onClick={() => enviar(ejemplo)}>
@@ -126,90 +150,62 @@ export function Preguntar(props: { paises: Pais[]; pais: Pais; elegirPais: (codi
               </li>
             ))}
           </ul>
-        </div>
-      </main>
+        </main>
+        <PanelLey pais={pais} cambiar={setLectura}>
+          <Ejemplo pais={pais.codigo} ley={pais.ley} />
+        </PanelLey>
+      </>
     );
   }
 
   return (
-    <main className="conversacion">
-      <div className="contenido">
-        {consultas.map((c, i) => (
-          <section key={c.id} className="consulta" ref={i === consultas.length - 1 ? ultima : undefined}>
-            <h2>{c.pregunta}</h2>
-            <p className="consulta-ley">
-              {c.pais.ley}, {c.pais.nombre}
-            </p>
-            {!c.resultado && !c.error && <Pasos pasos={c.pasos} ley={c.pais.ley} />}
-            {c.error && (
-              <div className="nota-error" role="alert">
-                <p>{c.error}</p>
-                <button type="button" onClick={() => enviar(c.pregunta, consultas.slice(0, -1))} disabled={i !== consultas.length - 1}>
-                  Volver a intentar
-                </button>
-              </div>
-            )}
-            {c.resultado &&
-              (c.resultado.citas.length ? (
-                <Respuesta resultado={c.resultado} />
-              ) : (
-                <SinRespaldo texto={c.resultado.respuesta} pais={c.pais} />
-              ))}
-          </section>
-        ))}
-      </div>
-      <div className="barra">
-        <div className="contenido">
-          <div className="barra-pais">
-            <span>Trabajo en {selector}</span>
+    <>
+      <main className="conversacion">
+        <div className="consultas">
+          {consultas.map((c, i) => (
+            <section key={c.id} ref={i === consultas.length - 1 ? ultima : undefined} data-pais={c.pais.codigo}>
+              <h2 className="pregunta">{c.pregunta}</h2>
+              {!c.resultado && !c.error && <Pasos pasos={c.pasos} ley={c.pais.ley} />}
+              {c.error && (
+                <div className="nota nota-error" role="alert">
+                  <p>{c.error}</p>
+                  {i === consultas.length - 1 && (
+                    <button type="button" className="boton-texto" onClick={() => enviar(c.pregunta, consultas.slice(0, -1))}>
+                      Volver a intentar
+                    </button>
+                  )}
+                </div>
+              )}
+              {c.resultado &&
+                (c.resultado.citas.length ? (
+                  <Respuesta
+                    resultado={c.resultado}
+                    abierto={lectura?.citas === c.resultado.citas ? lectura.numero : undefined}
+                    abrir={(numero) =>
+                      setLectura({ pais: c.pais, citas: c.resultado!.citas, numero, tocado: true })
+                    }
+                  />
+                ) : (
+                  <SinRespaldo texto={c.resultado.respuesta} pais={c.pais} />
+                ))}
+            </section>
+          ))}
+        </div>
+        <div className="barra">
+          {redactor}
+          <p>
+            Orienta, pero no reemplaza a un abogado.{" "}
             <button type="button" className="boton-texto" onClick={reiniciar}>
               Empezar de nuevo
             </button>
-          </div>
-          {bolsillo}
+          </p>
         </div>
-      </div>
-      <p className="visualmente-oculto" aria-live="polite">
-        {actual?.resultado ? "Respuesta lista" : ""}
-      </p>
-    </main>
-  );
-}
-
-function Bolsillo(props: {
-  campo: React.RefObject<HTMLTextAreaElement | null>;
-  texto: string;
-  cambiar: (texto: string) => void;
-  enviar: () => void;
-  ocupado: boolean;
-  ejemplo: string;
-}) {
-  function alEnviar(e: FormEvent) {
-    e.preventDefault();
-    props.enviar();
-  }
-  function alTeclear(e: KeyboardEvent) {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      props.enviar();
-    }
-  }
-  return (
-    <form className="bolsillo" onSubmit={alEnviar}>
-      <textarea
-        ref={props.campo}
-        aria-label="Tu pregunta"
-        rows={1}
-        maxLength={600}
-        value={props.texto}
-        placeholder={props.ejemplo}
-        onChange={(e) => props.cambiar(e.target.value)}
-        onKeyDown={alTeclear}
-      />
-      <button type="submit" disabled={props.ocupado || props.texto.trim().length < 3}>
-        Preguntar
-      </button>
-    </form>
+        <p className="visualmente-oculto" aria-live="polite">
+          {actual?.resultado ? "Respuesta lista" : ""}
+        </p>
+      </main>
+      <PanelLey pais={pais} lectura={lectura} cambiar={setLectura} />
+    </>
   );
 }
 
@@ -233,8 +229,10 @@ function describir(paso: Paso, ley: string): string {
 function SinRespaldo({ texto, pais }: { texto: string; pais: Pais }) {
   const ayuda = AYUDA[pais.codigo];
   return (
-    <div className="sin-respaldo">
-      <p>{texto}</p>
+    <div className="nota">
+      <p>
+        <strong>{texto}</strong>
+      </p>
       <p>
         Prefiero decírtelo antes que inventar una respuesta. Prueba a preguntarlo con otras palabras
         {ayuda && (
@@ -248,5 +246,3 @@ function SinRespaldo({ texto, pais }: { texto: string; pais: Pais }) {
     </div>
   );
 }
-
-const nombreLey = (pais: Pais) => (pais.ley.startsWith("Ley") ? pais.ley : `ley (${pais.ley})`);

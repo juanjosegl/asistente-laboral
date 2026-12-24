@@ -21,3 +21,13 @@ export function separarTotal(texto: string): { total: string; detalle: string } 
   const m = texto.match(/^Indemnización: (\$[\d.,]*\d)\. ([\s\S]+)$/);
   return m ? { total: m[1]!, detalle: m[2]! } : null;
 }
+
+/** La página ya muestra el número y el título: se quitan del comienzo del texto para no repetirlos. */
+export function sinEncabezado(parrafo: string, titulo: string): string {
+  const resto = parrafo.replace(
+    /^art[íi]culo \d+[oº]?(?:\.(?= (?:Bis|Ter)))?(?:-?[A-Z]\b|-\d+)?(?: (?:Bis|Ter|Qu[aá]ter)\b)?\s*\.-?\s*/i,
+    "",
+  );
+  const repetido = titulo && resto.toLowerCase().startsWith(`${titulo.toLowerCase()}.`);
+  return repetido ? resto.slice(titulo.length + 1).trim() : resto;
+}

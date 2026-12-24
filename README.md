@@ -1,8 +1,12 @@
 # Asistente laboral
 
-Agente de IA que responde preguntas sobre derecho laboral de Colombia y México. Cada respuesta muestra al margen los artículos de la ley en que se basa, y si la ley no responde, lo dice.
+Agente de IA que responde preguntas sobre derecho laboral de Colombia y México. Cada respuesta abre al lado el artículo de la ley en que se basa, y si la ley no responde, lo dice.
 
-![Una pregunta sobre despido con el monto calculado y el artículo 64 al margen](docs/respuesta.jpg)
+**[Probar el asistente](https://asistente-laboral.onrender.com)** (si nadie lo ha usado en un rato, tarda cerca de un minuto en despertar)
+
+![Inicio: la pregunta a la izquierda y el artículo de la ley a la derecha](frontend/public/vista-previa.jpg)
+
+![Una pregunta sobre despido con el monto calculado y el artículo 64 abierto al lado](docs/respuesta.jpg)
 
 > Orienta, pero no es asesoría legal.
 >

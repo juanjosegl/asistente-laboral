@@ -1,5 +1,6 @@
 import resultados from "../../evals/resultados.json";
 import type { Pais } from "./api";
+import { fechaLarga } from "./PanelLey";
 
 type Medida = { aciertos: number; total: number };
 type Medicion = { fecha: string; primero: Medida; entre5: Medida; cita: Medida; monto: Medida; abstencion: Medida; fallos: string[] };
@@ -12,18 +13,55 @@ const FILAS: { clave: Exclude<keyof Medicion, "fecha" | "fallos">; nombre: strin
   { clave: "abstencion", nombre: "Se abstiene cuando la ley no responde" },
 ];
 
-export function Resultados({ paises }: { paises: Pais[] }) {
+const PASOS = [
+  {
+    titulo: "Busca en la ley de tu país",
+    texto: "Compara el sentido de la pregunta con cada artículo vigente. Las leyes de otros países no entran en la búsqueda.",
+  },
+  {
+    titulo: "Calcula si hay que calcular",
+    texto: "La indemnización la obtiene una función con pruebas automáticas. El modelo solo entrega los datos y copia el total.",
+  },
+  {
+    titulo: "Comprueba las citas",
+    texto: "Si la respuesta cita un artículo que no se consultó, se corrige una vez.",
+  },
+  {
+    titulo: "Responde o lo reconoce",
+    texto: "Si no queda un artículo que lo respalde, no se muestra una respuesta inventada.",
+  },
+];
+
+const TECNOLOGIAS = [
+  { parte: "Agente", nombre: "LangGraph y Gemini" },
+  { parte: "Búsqueda", nombre: "Embeddings en Postgres con pgvector" },
+  { parte: "API", nombre: "Python y FastAPI, con respuestas en vivo" },
+  { parte: "Interfaz", nombre: "React, TypeScript y Vite" },
+  { parte: "Integración", nombre: "Servidor MCP para Claude y Cursor" },
+  { parte: "Calidad", nombre: "Pruebas y evaluaciones con GitHub Actions" },
+  { parte: "Publicación", nombre: "Docker en Render" },
+];
+
+export function ComoFunciona({ paises, repositorio }: { paises: Pais[]; repositorio: string }) {
   const mediciones = resultados as Record<string, Medicion>;
   const medidos = paises.filter((p) => mediciones[p.codigo]);
 
   return (
-    <main className="pagina">
-      <div className="contenido">
-        <h1>Qué tan bien responde</h1>
-        <p className="entrada">
-          Cada versión se mide con preguntas de respuesta conocida, escritas como habla la gente. Aquí están los aciertos y
-          también los fallos.
-        </p>
+    <main className="como-funciona">
+      <h1>Una respuesta solo vale si la ley la respalda</h1>
+      <p className="entrada">Así trabaja el asistente cada vez que preguntas, y así se mide si lo hace bien.</p>
+
+      <ol className="recorrido">
+        {PASOS.map((paso) => (
+          <li key={paso.titulo}>
+            <h2>{paso.titulo}</h2>
+            <p>{paso.texto}</p>
+          </li>
+        ))}
+      </ol>
+
+      <h2>Qué tan bien responde</h2>
+      <p>Se mide con preguntas de respuesta conocida, escritas como habla la gente.</p>
         <div className="tabla">
           <table>
             <thead>
@@ -77,12 +115,6 @@ export function Resultados({ paises }: { paises: Pais[] }) {
           );
         })}
 
-        <h2>Cómo se controla una respuesta</h2>
-        <ul>
-          <li>La búsqueda solo recorre la ley del país elegido. El filtro está en la base de datos, no en el modelo.</li>
-          <li>Si el modelo cita un artículo que no consultó, se le pide corregir. Si insiste, no se muestra la respuesta.</li>
-          <li>Los montos los calcula una función con pruebas automáticas. El modelo no hace cuentas.</li>
-        </ul>
         <p>
           Son pocas preguntas y también sirvieron para corregir el asistente, así que con preguntas nuevas puede fallar más.
           Se comprueba el artículo citado, no cada frase de la respuesta.
@@ -97,10 +129,18 @@ export function Resultados({ paises }: { paises: Pais[] }) {
             </li>
           ))}
         </ul>
-      </div>
+        <h2>Con qué está hecho</h2>
+        <dl className="tecnologias">
+          {TECNOLOGIAS.map(({ parte, nombre }) => (
+            <div key={parte}>
+              <dt>{parte}</dt>
+              <dd>{nombre}</dd>
+            </div>
+          ))}
+        </dl>
+        <a className="boton" href={repositorio}>
+          Ver el código en GitHub
+        </a>
     </main>
   );
 }
-
-const fechaLarga = (fecha: string) =>
-  new Date(`${fecha}T12:00:00`).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });

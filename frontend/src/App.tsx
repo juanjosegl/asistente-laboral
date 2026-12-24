@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { cargarPaises, type Pais } from "./api";
 import { Calculadora } from "./Calculadora";
+import { ComoFunciona } from "./ComoFunciona";
 import { Preguntar } from "./Preguntar";
-import { Resultados } from "./Resultados";
 
 const REPOSITORIO = "https://github.com/juanjosegl/asistente-laboral";
 const VISTAS = [
   { ruta: "", nombre: "Preguntar" },
   { ruta: "calculadora", nombre: "Calculadora" },
-  { ruta: "resultados", nombre: "Resultados" },
+  { ruta: "como-funciona", nombre: "Cómo funciona" },
 ];
 
 export function App() {
@@ -30,55 +30,47 @@ export function App() {
   }
 
   return (
-    <>
+    <div className="sitio" data-pais={pais?.codigo} data-partida={!!pais && !error && vista !== "como-funciona"}>
       <header className="cabecera">
-        <div className="contenido">
-          <a className="marca" href="#">
-            Asistente laboral
-          </a>
-          <nav aria-label="Secciones">
-            {VISTAS.map((v) => (
-              <a key={v.ruta} href={`#${v.ruta}`} aria-current={vista === v.ruta ? "page" : undefined}>
-                {v.nombre}
-              </a>
-            ))}
-          </nav>
-        </div>
+        <a className="marca" href="#">
+          <span className="libro" aria-hidden="true" />
+          Asistente laboral
+        </a>
+        <nav aria-label="Secciones">
+          {VISTAS.map((v) => (
+            <a key={v.ruta} href={`#${v.ruta}`} aria-current={vista === v.ruta ? "page" : undefined}>
+              {v.nombre}
+            </a>
+          ))}
+        </nav>
       </header>
       {error ? (
-        <main className="pagina">
-          <div className="contenido">
-            <div className="nota-error" role="alert">
-              <p>{error}</p>
-              <button type="button" onClick={cargar}>
-                Volver a intentar
-              </button>
-            </div>
+        <main>
+          <div className="nota nota-error" role="alert">
+            <p>{error}</p>
+            <button type="button" className="boton-texto" onClick={cargar}>
+              Volver a intentar
+            </button>
           </div>
         </main>
       ) : !pais ? (
         <main className="cargando" aria-busy="true">
-          <p className="contenido">Abriendo las leyes</p>
+          <span className="libro" aria-hidden="true" />
+          <p>Abriendo los códigos. La primera visita del día puede tardar un minuto.</p>
         </main>
       ) : (
         <>
           {/* Se oculta en vez de desmontarse para no perder la conversación al cambiar de sección. */}
-          <div hidden={vista !== ""}>
+          <div className="vista" hidden={vista !== ""}>
             <Preguntar paises={paises} pais={pais} elegirPais={elegirPais} />
           </div>
           {vista === "calculadora" && (
             <Calculadora key={pais.codigo} paises={paises} pais={pais} elegirPais={elegirPais} />
           )}
-          {vista === "resultados" && <Resultados paises={paises} />}
+          {vista === "como-funciona" && <ComoFunciona paises={paises} repositorio={REPOSITORIO} />}
         </>
       )}
-      <footer className="pie">
-        <div className="contenido">
-          <p>Esta información orienta, pero no reemplaza la asesoría de un abogado.</p>
-          <a href={REPOSITORIO}>Código en GitHub</a>
-        </div>
-      </footer>
-    </>
+    </div>
   );
 }
 
