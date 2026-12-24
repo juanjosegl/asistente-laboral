@@ -1,0 +1,5 @@
+-r requirements.txt
+httpx==0.29.0
+mcp==2.4.1
+pypdf==7.4.2
+pytest==9.2.0

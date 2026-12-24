@@ -7,11 +7,23 @@ from psycopg.rows import dict_row
 
 MODELO = "gemini-embedding-2"
 DIMENSIONES = 768
+TAMANO_FRAGMENTO = 1200
 
 
-def embeber(textos: list[str]) -> list[list[float]]:
+def fragmentar(texto: str) -> list[str]:
+    """Divide por párrafos los artículos largos, que tratan varios temas y si no se vuelven difíciles de encontrar."""
+    fragmentos = [""]
+    for parrafo in texto.split("\n"):
+        if fragmentos[-1] and len(fragmentos[-1]) + len(parrafo) > TAMANO_FRAGMENTO:
+            fragmentos.append("")
+        fragmentos[-1] += parrafo + "\n"
+    return [f.strip() for f in fragmentos]
+
+
+def embeber(textos: list[str], intentos: int = 3) -> list[list[float]]:
     # El plan gratuito limita las solicitudes por minuto: se reintenta con espera creciente.
-    opciones = types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=8, initial_delay=2))
+    reintentos = types.HttpRetryOptions(attempts=intentos, initial_delay=2)
+    opciones = types.HttpOptions(timeout=20_000, retry_options=reintentos)
     with genai.Client(http_options=opciones) as cliente:
         respuesta = cliente.models.embed_content(
             model=MODELO,
@@ -41,7 +53,8 @@ def buscar_por_vector(conn: Connection, pais: str, vector: list[float], cantidad
             """
             SELECT * FROM (
                 SELECT DISTINCT ON (numero)
-                    numero, titulo, texto, enlace, consultado, embedding <=> %(vector)s::vector AS distancia
+                    numero, fragmento, titulo, texto, enlace, consultado,
+                    embedding <=> %(vector)s::vector AS distancia
                 FROM articulos WHERE pais = %(pais)s ORDER BY numero, distancia
             ) AS mejor_fragmento
             ORDER BY distancia LIMIT %(cantidad)s

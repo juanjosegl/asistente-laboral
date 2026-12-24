@@ -1,6 +1,6 @@
-"""Países disponibles. Cada módulo define NOMBRE, LEY, FUENTE, MINIMO_ARTICULOS,
-ARTICULO_INDEMNIZACION, leer(), enlace() y calcular_indemnizacion()."""
+"""Países disponibles. Cada módulo define NOMBRE, LEY, FUENTE, DESCARGA, MINIMO_ARTICULOS,
+ARTICULOS_INDEMNIZACION, leer() y calcular_indemnizacion()."""
 
-from backend.paises import colombia
+from backend.paises import colombia, mexico
 
-PAISES = {"co": colombia}
+PAISES = {"co": colombia, "mx": mexico}

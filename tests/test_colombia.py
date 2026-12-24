@@ -1,4 +1,4 @@
-from backend.paises.colombia import leer
+from backend.paises.colombia import FUENTE, leer
 
 # Fragmentos con las mismas marcas que usa la página de la Cancillería.
 PAGINA = """
@@ -24,7 +24,7 @@ de la Ley 789 de 2002.&gt; Pueden celebrar contrato.</p>
 
 
 def test_lee_solo_los_articulos_vigentes():
-    articulos = {a["numero"]: a for a in leer(PAGINA)}
+    articulos = {a["numero"]: a for a in leer(PAGINA.encode())}
 
     assert list(articulos) == ["46", "40", "236", "185-A"]
     assert articulos["46"] == {
@@ -32,10 +32,11 @@ def test_lee_solo_los_articulos_vigentes():
         "titulo": "CONTRATOS A TÉRMINO FIJO",
         "texto": "ARTÍCULO 46. CONTRATOS A TÉRMINO FIJO. <Artículo modificado por el artículo 6 de la Ley 2466 de 2025.>"
         " Podrán celebrarse.\nSegundo párrafo.",
+        "enlace": FUENTE + "#46",
     }
     assert articulos["185-A"]["titulo"] == "LABORES AGROPECUARIAS"
 
 
 def test_quita_el_texto_inexequible():
-    [carne] = [a for a in leer(PAGINA) if a["numero"] == "40"]
+    [carne] = [a for a in leer(PAGINA.encode()) if a["numero"] == "40"]
     assert carne["texto"] == "ARTÍCULO 40. CARNÉ. Los empleadores podrán expedirlo."

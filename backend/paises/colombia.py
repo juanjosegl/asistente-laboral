@@ -8,9 +8,10 @@ from typing import Literal
 NOMBRE = "Colombia"
 LEY = "Código Sustantivo del Trabajo"
 FUENTE = "https://cancilleria.gov.co/normograma/compilacion/docs/codigo_sustantivo_trabajo.htm"
+DESCARGA = FUENTE
 # Si se leen menos artículos vigentes, la página cambió de formato y no se debe cargar.
 MINIMO_ARTICULOS = 380
-ARTICULO_INDEMNIZACION = "64"
+ARTICULOS_INDEMNIZACION = ("64",)
 
 # Decretos 2613 de 2022, 2292 de 2023, 1572 de 2024 y 1469 de 2025.
 SALARIO_MINIMO = {2023: 1_160_000, 2024: 1_300_000, 2025: 1_423_500, 2026: 1_750_905}
@@ -26,14 +27,10 @@ SIN_VIGENCIA = re.compile(
 )
 
 
-def enlace(numero: str) -> str:
-    return f"{FUENTE}#{numero}"
-
-
-def leer(html: str) -> list[dict]:
-    """Devuelve los artículos vigentes como {numero, titulo, texto}."""
+def leer(contenido: bytes) -> list[dict]:
+    """Devuelve los artículos vigentes como {numero, titulo, texto, enlace}."""
     lector = _Lector()
-    lector.feed(html.partition("COMUNIQUESE Y PUBLIQUESE")[0])
+    lector.feed(contenido.decode("utf-8").partition("COMUNIQUESE Y PUBLIQUESE")[0])
     articulos = []
     for numero, partes in lector.articulos.items():
         lineas = (" ".join(linea.split()) for linea in "".join(partes).split("\n"))
@@ -43,7 +40,8 @@ def leer(html: str) -> list[dict]:
             raise ValueError(f"Artículo {numero} sin encabezado reconocible: {texto[:80]!r}")
         cuerpo = texto[encabezado.end(1):].lstrip(". \n")
         if _vigente(cuerpo):
-            articulos.append({"numero": numero, "titulo": encabezado[1], "texto": texto})
+            enlace = f"{FUENTE}#{numero}"
+            articulos.append({"numero": numero, "titulo": encabezado[1], "texto": texto, "enlace": enlace})
     return articulos
 
 
@@ -100,7 +98,8 @@ def calcular_indemnizacion(
         regla = "los salarios del tiempo que faltaba para terminar la obra, mínimo 15 días"
 
     total = f"{round(salario_mensual * dias_salario / 30):,}".replace(",", ".")
-    return f"Indemnización: ${total}. Equivale a {dias_salario:.2f} días de salario: {regla}."
+    equivale = f"{dias_salario:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    return f"Indemnización: ${total}. Equivale a {equivale} días de salario: {regla} [art. 64]."
 
 
 def _gana_diez_minimos(salario: int, anio: int) -> bool:

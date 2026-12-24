@@ -1,0 +1,28 @@
+{
+  "co": {
+    "primero": {
+      "aciertos": 41,
+      "total": 44
+    },
+    "entre5": {
+      "aciertos": 44,
+      "total": 44
+    },
+    "cita": {
+      "aciertos": 7,
+      "total": 7
+    },
+    "monto": {
+      "aciertos": 14,
+      "total": 15
+    },
+    "abstencion": {
+      "aciertos": 6,
+      "total": 6
+    },
+    "fallos": [
+      "Trabajaba por obra o labor, me despidieron sin justa causa faltando 10 días para acabar la obra y ganaba 3 millones. ¿Qué indemnización me toca? Explicó la regla y citó el artículo 64, pero no dio el monto en uno de tres intentos."
+    ],
+    "fecha": "2026-12-24"
+  }
+}

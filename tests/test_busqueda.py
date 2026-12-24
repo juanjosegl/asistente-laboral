@@ -3,9 +3,8 @@ import os
 import psycopg
 import pytest
 
-from backend.busqueda import DIMENSIONES, buscar_por_vector
-from backend.ingesta import TAMANO_FRAGMENTO, fragmentar, guardar
-from backend.paises import PAISES
+from backend.busqueda import DIMENSIONES, TAMANO_FRAGMENTO, buscar_por_vector, fragmentar
+from backend.ingesta import guardar
 
 URL = os.environ.get("TEST_DATABASE_URL")
 
@@ -15,7 +14,7 @@ def vector(posicion: int) -> list[float]:
 
 
 def articulo(numero: str) -> dict:
-    return {"numero": numero, "titulo": f"Título {numero}", "texto": f"Texto {numero}"}
+    return {"numero": numero, "titulo": f"Título {numero}", "texto": f"Texto {numero}", "enlace": f"x#{numero}"}
 
 
 def test_fragmenta_solo_los_articulos_largos_sin_perder_texto():
@@ -26,11 +25,10 @@ def test_fragmenta_solo_los_articulos_largos_sin_perder_texto():
 
 
 @pytest.mark.skipif(not URL, reason="requiere TEST_DATABASE_URL")
-def test_busca_solo_en_el_pais_elegido_y_reemplaza_la_version_anterior(monkeypatch):
-    monkeypatch.setitem(PAISES, "xx", PAISES["co"])
+def test_busca_solo_en_el_pais_elegido_y_reemplaza_la_version_anterior():
     with psycopg.connect(URL) as conn:
         guardar(conn, "co", [articulo("1"), articulo("2")], [vector(0), vector(1)])
-        guardar(conn, "xx", [articulo("99")], [vector(0)])
+        guardar(conn, "mx", [articulo("99")], [vector(0)])
 
         resultados = buscar_por_vector(conn, "co", vector(0), 5)
         assert [r["numero"] for r in resultados] == ["1", "2"]
@@ -42,7 +40,8 @@ def test_busca_solo_en_el_pais_elegido_y_reemplaza_la_version_anterior(monkeypat
         resultados = buscar_por_vector(conn, "co", vector(0), 5)
         assert [r["numero"] for r in resultados] == ["5", "4"]
         assert resultados[0]["texto"] == largo["texto"]
+        assert resultados[0]["fragmento"] == 1
 
         guardar(conn, "co", [articulo("3")], [vector(0)])
         assert [r["numero"] for r in buscar_por_vector(conn, "co", vector(0), 5)] == ["3"]
-        assert [r["numero"] for r in buscar_por_vector(conn, "xx", vector(0), 5)] == ["99"]
+        assert [r["numero"] for r in buscar_por_vector(conn, "mx", vector(0), 5)] == ["99"]
