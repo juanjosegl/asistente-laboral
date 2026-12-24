@@ -1,17 +1,21 @@
 # Asistente laboral
 
-Agente de IA que responde preguntas sobre derecho laboral citando los artículos de la ley del país que elija el usuario.
+Agente de IA que responde preguntas sobre derecho laboral de Colombia y México. Cada respuesta muestra al margen los artículos de la ley en que se basa, y si la ley no responde, lo dice.
 
-> En construcción. No es asesoría legal.
+![Una pregunta sobre despido con el monto calculado y el artículo 64 al margen](docs/respuesta.jpg)
 
-## Estado
+> Orienta, pero no es asesoría legal.
+>
+> México está en carga: su lectura, calculadora y preguntas de evaluación ya están listas, y sus mediciones se publicarán al terminar.
 
-- [x] Lectura del Código Sustantivo del Trabajo de Colombia, artículo por artículo
-- [x] Carga en Postgres con pgvector y búsqueda filtrada por país
-- [x] Evaluación de la búsqueda
-- [x] Agente con LangGraph: búsqueda, cálculo de indemnización y abstención
-- [ ] Interfaz web y publicación
-- [ ] México
+## Qué hace
+
+- Responde en lenguaje cotidiano y cita artículos con enlace a la fuente oficial.
+- Calcula la indemnización por despido con una función probada, no con el modelo.
+- Recuerda la conversación: si falta el salario, lo pide y sigue.
+- Muestra en vivo qué está buscando.
+- Publica sus propias mediciones, con los fallos incluidos.
+- Ofrece las mismas herramientas por MCP para usarlas desde Claude o Cursor.
 
 ## Cómo funciona
 
@@ -26,53 +30,89 @@ flowchart LR
     R -->|no, o sin respaldo| A[Se abstiene]
 ```
 
+| Parte | Tecnología |
+|---|---|
+| Agente | LangGraph y Gemini (`gemini-3.5-flash-lite`) |
+| Búsqueda | Embeddings de Gemini en Postgres con pgvector (Neon) |
+| API | FastAPI, con respuestas transmitidas por SSE |
+| Interfaz | React, TypeScript y Vite |
+| Calidad | pytest, Vitest, evaluaciones propias y GitHub Actions |
+| Publicación | Docker en Render |
+
+Todo funciona con planes gratuitos.
+
 ## Resultados
 
-Medidos el 24 de diciembre de 2026 con `gemini-3.5-flash-lite`.
+Colombia, medido el 24 de diciembre de 2026 con preguntas en lenguaje cotidiano ([búsqueda](evals/co.jsonl), [agente](evals/co_agente.jsonl)):
 
-**Búsqueda**, 44 preguntas en lenguaje cotidiano ([evals/colombia.jsonl](evals/colombia.jsonl)):
-
-| Métrica | Resultado |
+| Qué se mide | Resultado |
 |---|---|
-| Artículo correcto en primer lugar | 93% (41 de 44) |
-| Artículo correcto entre los 5 primeros | 100% (44 de 44) |
-
-**Agente**, 18 casos ([evals/colombia_agente.jsonl](evals/colombia_agente.jsonl)):
-
-| Métrica | Resultado |
-|---|---|
-| Cita un artículo correcto | 7 de 7 |
+| La búsqueda trae el artículo correcto entre los 5 primeros | 44 de 44 |
+| Lo trae en el primer lugar | 41 de 44 |
+| La respuesta cita un artículo correcto | 7 de 7 |
 | Da el monto exacto | 14 de 15 (5 casos, 3 veces cada uno) |
 | Se abstiene si la ley no responde | 6 de 6 |
 
 En el monto que faltó, el agente explicó bien la regla pero no dio la cifra.
 
-Límites: son conjuntos pequeños, escritos por el autor del proyecto y usados también para corregir el agente, así que con preguntas nuevas el resultado puede ser menor. Se comprueba que el artículo citado sea el correcto, no cada frase de la respuesta.
+Límites: son conjuntos pequeños, escritos para este proyecto y usados también para corregir el agente, así que con preguntas nuevas el resultado puede ser menor. Se comprueba que el artículo citado sea el correcto, no cada frase de la respuesta.
 
 ## Decisiones
 
 - **Los artículos largos se indexan por partes, pero se entregan completos.** El artículo 57 mezcla obligaciones, luto, votaciones y citas médicas: con un solo vector, "permiso para votar" lo dejaba en el puesto 23.
 - **Las citas se verifican con código.** Si el agente cita un artículo que no obtuvo de sus herramientas, tiene una oportunidad de corregir; si insiste, se abstiene.
-- **Los montos no los calcula el modelo.** Una función con pruebas aplica el artículo 64 y el modelo solo copia el total.
+- **Los montos no los calcula el modelo.** Una función con pruebas aplica la fórmula de cada ley y el modelo solo copia el total.
 - **Solo se carga lo vigente.** Se descartan los artículos derogados y el texto que la fuente muestra tachado porque la Corte Constitucional lo declaró inexequible.
 - **El país se filtra en SQL, no en el prompt.** El modelo nunca ve leyes de otro país.
+- **Los transitorios también cuentan.** La ley mexicana ya dice 40 horas semanales, pero un transitorio la aplica por etapas: 48 en 2026 y 46 en 2027. Ese texto se une al artículo para no citar bien y responder mal.
+- **Las fechas no se inventan.** Si la pregunta no menciona una fecha, el código rechaza las que proponga el modelo. Antes calculaba 121 días donde eran 120.
+- **Un límite agotado se explica.** El plan gratuito tiene cuota por minuto y por día. Hay límite por visitante, límite global y respuestas guardadas en memoria.
 
 ## Uso
 
-Requiere Python 3.12 o superior, una clave de [Google AI Studio](https://aistudio.google.com/apikey) y una base de datos de [Neon](https://neon.com). Ambas tienen plan gratuito.
+Requiere Python 3.12 o superior, Node 24, una clave de [Google AI Studio](https://aistudio.google.com/apikey) y una base de datos de [Neon](https://neon.com).
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 Copy-Item .env.example .env   # y completa las dos claves
-python -m backend.ingesta co   # descarga y carga la ley
-python -m backend.agente co "¿Cuántos días de vacaciones me tocan?"
-python -m evals.evaluar co          # mide la búsqueda
-python -m evals.evaluar_agente co   # mide el agente
-pytest
+python -m backend.ingesta co   # descarga y carga la ley (también mx)
+npm --prefix frontend ci
+npm --prefix frontend run build
+uvicorn backend.main:app       # abre http://localhost:8000
 ```
 
-## Fuente
+Para trabajar en la interfaz con recarga automática, deja la API corriendo y ejecuta `npm --prefix frontend run dev`.
 
-[Código Sustantivo del Trabajo](https://cancilleria.gov.co/normograma/compilacion/docs/codigo_sustantivo_trabajo.htm), normograma de la Cancillería de Colombia.
+```powershell
+pytest
+npm --prefix frontend test
+python -m evals.evaluar co          # mide la búsqueda
+python -m evals.evaluar_agente co   # mide el agente
+```
+
+La cuota gratuita permite unos 1.000 fragmentos al día. Si se agota durante la carga, el avance queda guardado y basta con repetir el comando al día siguiente.
+
+### Servidor MCP
+
+```json
+{
+  "mcpServers": {
+    "asistente-laboral": {
+      "command": "C:/ruta/asistente-laboral/.venv/Scripts/python.exe",
+      "args": ["-m", "backend.servidor_mcp"],
+      "env": { "PYTHONPATH": "C:/ruta/asistente-laboral" }
+    }
+  }
+}
+```
+
+### Agregar un país
+
+Crea un módulo en [backend/paises](backend/paises) con la lectura de la ley y la calculadora, regístralo en `PAISES`, agrega sus preguntas en `evals` y ejecuta la carga.
+
+## Fuentes
+
+- Colombia: [Código Sustantivo del Trabajo](https://cancilleria.gov.co/normograma/compilacion/docs/codigo_sustantivo_trabajo.htm), normograma de la Cancillería.
+- México: [Ley Federal del Trabajo](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFT.pdf), Cámara de Diputados. Se cargan los artículos 1 a 684; el derecho procesal queda por fuera.

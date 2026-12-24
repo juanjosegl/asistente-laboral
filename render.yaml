@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: asistente-laboral
+    runtime: docker
+    plan: free
+    region: ohio # la misma zona de la base de datos
+    healthCheckPath: /api/salud
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false

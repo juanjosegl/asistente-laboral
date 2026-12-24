@@ -1,0 +1,9 @@
+*
+!backend
+!evals/resultados.json
+!frontend
+!requirements.txt
+frontend/dist
+frontend/node_modules
+**/__pycache__
+**/.env*

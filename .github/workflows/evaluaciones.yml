@@ -1,0 +1,27 @@
+# Se lanza a mano porque gasta la cuota gratuita de Gemini. Necesita los secretos GEMINI_API_KEY y DATABASE_URL.
+name: evaluaciones
+on:
+  workflow_dispatch:
+    inputs:
+      pais:
+        type: choice
+        options: [co, mx]
+permissions:
+  contents: read
+jobs:
+  evaluar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements.txt
+      - run: python -m evals.evaluar "$PAIS" && python -m evals.evaluar_agente "$PAIS"
+        env:
+          PAIS: ${{ inputs.pais }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - run: cat evals/resultados.json >> "$GITHUB_STEP_SUMMARY"
