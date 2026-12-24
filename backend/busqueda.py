@@ -1,0 +1,43 @@
+"""Búsqueda semántica de artículos, siempre dentro de un solo país."""
+
+from google import genai
+from google.genai import types
+from psycopg import Connection
+from psycopg.rows import dict_row
+
+MODELO = "gemini-embedding-2"
+DIMENSIONES = 768
+
+
+def embeber(textos: list[str]) -> list[list[float]]:
+    # El plan gratuito limita las solicitudes por minuto: se reintenta con espera creciente.
+    opciones = types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=8, initial_delay=2))
+    with genai.Client(http_options=opciones) as cliente:
+        respuesta = cliente.models.embed_content(
+            model=MODELO,
+            # Un Content por texto: con una lista de str este modelo devuelve un único vector combinado.
+            contents=[types.Content(parts=[types.Part.from_text(text=t)]) for t in textos],
+            config=types.EmbedContentConfig(output_dimensionality=DIMENSIONES),
+        )
+    vectores = [e.values for e in respuesta.embeddings]
+    if len(vectores) != len(textos):
+        raise RuntimeError(f"Se pidieron {len(textos)} vectores y llegaron {len(vectores)}")
+    return vectores
+
+
+def buscar(conn: Connection, pais: str, pregunta: str, cantidad: int = 5) -> list[dict]:
+    [vector] = embeber([f"task: search result | query: {pregunta}"])
+    return buscar_por_vector(conn, pais, vector, cantidad)
+
+
+def buscar_por_vector(conn: Connection, pais: str, vector: list[float], cantidad: int) -> list[dict]:
+    # shortcut: recorre todos los artículos del país, agregar índice HNSW al pasar de unos 50.000.
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(
+            """
+            SELECT numero, titulo, texto, enlace, consultado, embedding <=> %(vector)s::vector AS distancia
+            FROM articulos WHERE pais = %(pais)s
+            ORDER BY distancia LIMIT %(cantidad)s
+            """,
+            {"vector": str(vector), "pais": pais, "cantidad": cantidad},
+        ).fetchall()
