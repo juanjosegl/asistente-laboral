@@ -55,6 +55,14 @@ def test_responde_con_las_citas_que_obtuvo(busqueda):
     assert busqueda == [("co", "vacaciones")]
 
 
+def test_muestra_los_pasos_y_recuerda_la_conversacion():
+    modelo = ModeloFalso(BUSCA, AIMessage("Son 15 días [art. 186]."))
+    pasos = list(agente.conversar(None, "co", "Gano 2 millones", [("¿Cuánto me deben?", "¿Cuánto ganas?")], modelo))
+    assert pasos[0] == {"tipo": "paso", "accion": "buscar", "detalle": "vacaciones"}
+    assert pasos[-1]["tipo"] == "respuesta"
+    assert [m.content for m in modelo.recibido[0][1:]] == ["¿Cuánto me deben?", "¿Cuánto ganas?", "Gano 2 millones"]
+
+
 def test_corrige_una_cita_que_no_obtuvo():
     resultado, modelo = responder(BUSCA, AIMessage("Son 15 [art. 999]."), AIMessage("Son 15 [art. 186]."))
     assert resultado["respuesta"] == "Son 15 [art. 186]."
@@ -92,7 +100,7 @@ def test_rechaza_fechas_que_el_usuario_no_dio():
 
 
 def test_pide_calcular_si_explica_la_indemnizacion_sin_monto(monkeypatch):
-    monkeypatch.setattr(agente.PAISES["co"], "ARTICULO_INDEMNIZACION", "186")
+    monkeypatch.setattr(agente.PAISES["co"], "ARTICULOS_INDEMNIZACION", ("186",))
     respuesta = AIMessage("Depende del salario [art. 186].")
     resultado, modelo = responder(BUSCA, respuesta, AIMessage("Me falta tu salario [art. 186]."))
     assert "llama a calcular_indemnizacion" in modelo.recibido[1][-1].content
@@ -103,3 +111,4 @@ def test_pide_calcular_si_explica_la_indemnizacion_sin_monto(monkeypatch):
 def test_lee_las_citas():
     texto = "Sí [art. 64] y [arts. 167A, 185-A y 391-1]; ver artículo 5 [art. 64, parágrafo 2] [art. 62, art. 66]."
     assert agente.citas_en(texto) == ["64", "167A", "185-A", "391-1", "62", "66"]
+    assert agente.citas_en("[art. 3o. Bis] [art. 153-F Bis] [art. 5o]") == ["3 Bis", "153-F Bis", "5"]
