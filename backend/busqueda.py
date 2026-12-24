@@ -25,8 +25,12 @@ def embeber(textos: list[str]) -> list[list[float]]:
     return vectores
 
 
+def embeber_preguntas(preguntas: list[str]) -> list[list[float]]:
+    return embeber([f"task: search result | query: {p}" for p in preguntas])
+
+
 def buscar(conn: Connection, pais: str, pregunta: str, cantidad: int = 5) -> list[dict]:
-    [vector] = embeber([f"task: search result | query: {pregunta}"])
+    [vector] = embeber_preguntas([pregunta])
     return buscar_por_vector(conn, pais, vector, cantidad)
 
 
